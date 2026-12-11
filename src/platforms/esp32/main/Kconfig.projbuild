@@ -148,6 +148,18 @@ menu "AtomVM configuration"
             Place term_compare (used by select_val, comparisons and map
             lookups), scheduler_run and mailbox_process_outer_list in IRAM.
 
+    config AVM_ATOM_TABLE_INITIAL_ENTRIES
+        int "Atom table entries allocated at start (0: grow from the default)"
+        default 0
+        help
+            Create the atom table with room for this many atoms (and the hash
+            buckets to match), instead of growing it while modules load. Each
+            entry is 8 bytes. A table grown at boot ends as one long-lived
+            block wherever the heap had room at its last step, which can split
+            the largest free block for good; allocated at start, it sits
+            before the heap fragments. Set it a little above the atoms the
+            application creates. 0 keeps the default growth.
+
     config AVM_MODULES_IN_RAM
         string "Experimental modules in RAM (comma separated names)"
         default ""

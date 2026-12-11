@@ -106,6 +106,11 @@ if(CONFIG_AVM_IRAM_HOT)
     message(STATUS "Placing hot VM code in IRAM (GC=${CONFIG_AVM_IRAM_HOT_GC}, BIFs=${CONFIG_AVM_IRAM_HOT_BIFS}, VM=${CONFIG_AVM_IRAM_HOT_VM})")
 endif()
 
+if(CONFIG_AVM_ATOM_TABLE_INITIAL_ENTRIES GREATER 0)
+    target_compile_definitions(libAtomVM PRIVATE AVM_ATOM_TABLE_INITIAL_ENTRIES=${CONFIG_AVM_ATOM_TABLE_INITIAL_ENTRIES})
+    message(STATUS "Atom table created with ${CONFIG_AVM_ATOM_TABLE_INITIAL_ENTRIES} entries")
+endif()
+
 if(NOT CONFIG_AVM_MODULES_IN_RAM STREQUAL "")
     target_compile_definitions(libAtomVM PUBLIC "AVM_MODULES_IN_RAM=\"${CONFIG_AVM_MODULES_IN_RAM}\"")
     message(STATUS "Loading modules into RAM: ${CONFIG_AVM_MODULES_IN_RAM}")

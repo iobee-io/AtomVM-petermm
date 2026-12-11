@@ -45,6 +45,13 @@
 #ifndef DEFAULT_SIZE
 #define DEFAULT_SIZE 32
 #endif
+// Entries to allocate when the table is created. A table that grows while
+// modules load leaves its entries, the VM's largest long-lived block, wherever
+// the heap had room at the last step, often in the middle of the free space;
+// created at its final size, it is allocated before the heap fragments.
+#ifndef AVM_ATOM_TABLE_INITIAL_ENTRIES
+#define AVM_ATOM_TABLE_INITIAL_ENTRIES DEFAULT_SIZE
+#endif
 #define MAX_ATOM_LEN ((1 << 12) - 1)
 #define ATOM_TABLE_NOT_FOUND_MARKER ((atom_index_t) -1)
 // Reserve the sentinel and never allocate an ID that cannot fit in an atom term.
@@ -88,14 +95,20 @@ struct AtomTable *atom_table_new(void)
     if (IS_NULL_PTR(htable)) {
         return NULL;
     }
-    htable->buckets = malloc(DEFAULT_SIZE * sizeof(atom_index_t));
+    size_t entries_capacity = AVM_ATOM_TABLE_INITIAL_ENTRIES < DEFAULT_SIZE ? DEFAULT_SIZE : AVM_ATOM_TABLE_INITIAL_ENTRIES;
+    size_t capacity = DEFAULT_SIZE;
+    while (ATOM_TABLE_THRESHOLD(capacity) < entries_capacity) {
+        capacity *= 2;
+    }
+
+    htable->buckets = malloc(capacity * sizeof(atom_index_t));
     if (IS_NULL_PTR(htable->buckets)) {
         free(htable);
         return NULL;
     }
-    memset(htable->buckets, 0xFF, DEFAULT_SIZE * sizeof(atom_index_t));
+    memset(htable->buckets, 0xFF, capacity * sizeof(atom_index_t));
 
-    htable->entries = malloc(DEFAULT_SIZE * sizeof(struct AtomEntry));
+    htable->entries = malloc(entries_capacity * sizeof(struct AtomEntry));
     if (IS_NULL_PTR(htable->entries)) {
         free(htable->buckets);
         free(htable);
@@ -104,8 +117,8 @@ struct AtomTable *atom_table_new(void)
 
     htable->count = 0;
     htable->base_index = 0;
-    htable->capacity = DEFAULT_SIZE;
-    htable->entries_capacity = DEFAULT_SIZE;
+    htable->capacity = capacity;
+    htable->entries_capacity = entries_capacity;
     htable->string_chunks = NULL;
 
 #ifndef AVM_NO_SMP

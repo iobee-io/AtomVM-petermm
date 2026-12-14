@@ -101,6 +101,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Fixed a VM abort when raising again an exception whose stacktrace could not be allocated for lack of memory
 - Fixed a VM abort ("Cannot handle out of memory") when a monitored or linked process died with no room left on its heap
+- Fixed `net:getaddrinfo/1,2` on ESP32 (with task drivers, the default) stopping the scheduler,
+  and so every process when SMP is disabled, until the DNS server answers or times out
 - Fixed a memory leak when a driver task sends a message to a process that has died
 - Fixed `socket:connect/2` (and so `ssl:connect` and `gen_tcp:connect` with
   `{inet_backend, socket}`) blocking the scheduler

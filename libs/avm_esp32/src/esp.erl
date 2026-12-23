@@ -29,6 +29,7 @@
 -export([
     restart/0,
     reset_reason/0,
+    panic_info/0,
     sleep_get_wakeup_cause/0,
     sleep_enable_ext0_wakeup/2,
     sleep_enable_ext1_wakeup/2,
@@ -95,6 +96,18 @@
     | esp_rst_pwr_glitch
     | esp_rst_cpu_lockup.
 
+%% The exception (0 debug, 1 interrupt watchdog, 2 task watchdog, 3 abort,
+%% 4 fault), the Xtensa EXCCAUSE and EXCVADDR of a fault (0 otherwise), the
+%% backtrace with the faulting PC first, and the abort message.
+-type esp_panic_info() ::
+    {
+        Exception :: non_neg_integer(),
+        ExcCause :: non_neg_integer(),
+        ExcVAddr :: non_neg_integer(),
+        Backtrace :: [non_neg_integer()],
+        Details :: binary()
+    }.
+
 -type esp_wakeup_cause() ::
     sleep_wakeup_ext0
     | sleep_wakeup_ext1
@@ -151,6 +164,7 @@
 -export_type(
     [
         esp_reset_reason/0,
+        esp_panic_info/0,
         esp_wakeup_cause/0,
         esp_partition/0,
         esp_partition_type/0,
@@ -182,6 +196,19 @@ restart() ->
 %%-----------------------------------------------------------------------------
 -spec reset_reason() -> esp_reset_reason().
 reset_reason() ->
+    erlang:nif_error(undefined).
+
+%%-----------------------------------------------------------------------------
+%% @returns what the panic before this boot recorded, or `undefined'
+%% @doc     Returns the cause and backtrace of the panic that caused the
+%%          last reset, and clears them: a second call returns `undefined'.
+%%          Also `undefined' after a power on or a reset that was not a
+%%          panic. Translate the addresses with `addr2line' against the
+%%          ELF of the running VM.
+%% @end
+%%-----------------------------------------------------------------------------
+-spec panic_info() -> esp_panic_info() | undefined.
+panic_info() ->
     erlang:nif_error(undefined).
 
 %%-----------------------------------------------------------------------------

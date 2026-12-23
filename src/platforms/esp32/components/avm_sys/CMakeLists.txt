@@ -24,6 +24,7 @@ set(AVM_SYS_COMPONENT_SRCS
     "smp.c"
     "sys.c"
     "platform_nifs.c"
+    "panic_info.c"
     "platform_defaultatoms.c"
     "jit_stream_flash_platform.c"
     "../../../../libAtomVM/jit_stream_flash.c"
@@ -57,6 +58,8 @@ include(GenDefaultAtoms)
 generate_defaultatoms(${COMPONENT_LIB} "${CMAKE_CURRENT_SOURCE_DIR}/include/platform_defaultatoms.def" "${CMAKE_CURRENT_BINARY_DIR}/platform_defaultatoms_tables.h" platform)
 
 target_compile_features(${COMPONENT_LIB} INTERFACE c_std_11)
+# panic_info.c records a panic in RTC memory before the ESP-IDF handler runs.
+target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_panic_handler")
 target_compile_definitions(${COMPONENT_LIB} PUBLIC ATOMVM_HAS_MBEDTLS)
 
 idf_component_get_property(soc_dir soc COMPONENT_DIR)

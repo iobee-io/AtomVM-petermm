@@ -30,6 +30,7 @@
 #include "interop.h"
 #include "memory.h"
 #include "nifs.h"
+#include "panic_info.h"
 #include "platform_defaultatoms.h"
 #include "port.h"
 #include "term.h"
@@ -208,6 +209,41 @@ static term nif_esp_reset_reason(Context *ctx, int argc, term argv[])
         default:
             return globalcontext_make_atom(ctx->global, esp_rst_unknown_atom);
     }
+}
+
+static term make_uint32(uint32_t value, Heap *heap)
+{
+    return term_make_maybe_boxed_int64(value, heap);
+}
+
+// {Exception, ExcCause, ExcVAddr, Backtrace, Details} of the panic before
+// this boot, or undefined. Reading it clears it.
+static term nif_esp_panic_info(Context *ctx, int argc, term argv[])
+{
+    UNUSED(argc);
+    UNUSED(argv);
+    struct PanicInfo info;
+    if (!panic_info_take(&info)) {
+        return UNDEFINED_ATOM;
+    }
+    size_t details_len = strlen(info.details);
+    size_t needed = TUPLE_SIZE(5) + 3 * BOXED_INT64_SIZE
+        + LIST_SIZE(info.depth, BOXED_INT64_SIZE) + term_binary_heap_size(details_len);
+    if (UNLIKELY(memory_ensure_free(ctx, needed) != MEMORY_GC_OK)) {
+        RAISE_ERROR(OUT_OF_MEMORY_ATOM);
+    }
+    term backtrace = term_nil();
+    for (int i = (int) info.depth - 1; i >= 0; i--) {
+        backtrace = term_list_prepend(make_uint32(info.backtrace[i], &ctx->heap), backtrace, &ctx->heap);
+    }
+    term details = term_from_literal_binary(info.details, details_len, &ctx->heap, ctx->global);
+    term result = term_alloc_tuple(5, &ctx->heap);
+    term_put_tuple_element(result, 0, make_uint32(info.exception, &ctx->heap));
+    term_put_tuple_element(result, 1, make_uint32(info.exccause, &ctx->heap));
+    term_put_tuple_element(result, 2, make_uint32(info.excvaddr, &ctx->heap));
+    term_put_tuple_element(result, 3, backtrace);
+    term_put_tuple_element(result, 4, details);
+    return result;
 }
 
 static term nif_esp_freq_hz(Context *ctx, int argc, term argv[])
@@ -980,6 +1016,11 @@ static const struct Nif esp_reset_reason_nif =
     .base.type = NIFFunctionType,
     .nif_ptr = nif_esp_reset_reason
 };
+static const struct Nif esp_panic_info_nif =
+{
+    .base.type = NIFFunctionType,
+    .nif_ptr = nif_esp_panic_info
+};
 static const struct Nif esp_freq_hz_nif =
 {
     .base.type = NIFFunctionType,
@@ -1144,6 +1185,10 @@ const struct Nif *platform_nifs_get_nif(const char *nifname)
     if (strcmp("esp:reset_reason/0", nifname) == 0) {
         TRACE("Resolved platform nif %s ...\n", nifname);
         return &esp_reset_reason_nif;
+    }
+    if (strcmp("esp:panic_info/0", nifname) == 0) {
+        TRACE("Resolved platform nif %s ...\n", nifname);
+        return &esp_panic_info_nif;
     }
     if (strcmp("esp:freq_hz/0", nifname) == 0) {
         TRACE("Resolved platform nif %s ...\n", nifname);
